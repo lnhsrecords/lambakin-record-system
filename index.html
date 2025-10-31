@@ -1,167 +1,130 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>School Digital Record System — Secure Admin</title>
-  <style>
-    body { font-family: Arial, sans-serif; background:#f4f4f4; padding:20px; }
-    h1,h2 { text-align:center; color:#2c3e50; }
-    form { background:white; padding:20px; border-radius:10px; box-shadow:0 0 10px #ccc; max-width:600px; margin:20px auto; display:none; }
-    input, select { width:100%; padding:8px; margin:5px 0; }
-    button { margin-top:10px; padding:10px 15px; background:#2ecc71; color:white; border:none; border-radius:5px; cursor:pointer; }
-    button:hover { background:#27ae60; }
-    #userSelect { display:block; margin:0 auto; font-size:16px; padding:10px; width:300px; }
-    #exportAllBtn, #logoutBtn { display:none; margin:10px auto; background:#3498db; }
-    #exportAllBtn:hover, #logoutBtn:hover { background:#2980b9; }
-    .note { font-size:0.95rem; color:#555; text-align:center; margin-top:8px; }
-    .danger { color:#c0392b; font-weight:600; }
-  </style>
+<meta charset="UTF-8">
+<title>Lambakin School Record System</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = E2qnAIO4FEcrkBEIadXZUCSjzQs1 {
+  apiKey: "AIzaSyXXXXXXX...",
+  authDomain: "your-project-id.firebaseapp.com",
+  projectId: "your-project-id",
+  storageBucket: "your-project-id.appspot.com",
+  messagingSenderId: "1234567890",
+  appId: "1:1234567890:web:abcdef123456"
+};
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const ADMIN_UID = "YOUR_ADMIN_UID"; // Replace with your admin UID
+
+  // Handle admin login
+  function loginAdmin() {
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    auth.signInWithEmailAndPassword(email, password)
+      .then(userCredential => {
+        const user = userCredential.user;
+        if(user.uid === ADMIN_UID){
+          alert("Admin logged in!");
+          document.getElementById("exportBtn").style.display = "block";
+        } else {
+          alert("Not authorized");
+          auth.signOut();
+        }
+      })
+      .catch(error => alert(error.message));
+  }
+
+  // Save teacher form
+  function submitTeacher() {
+    const name = document.getElementById("teacherName").value;
+    const email = document.getElementById("teacherEmail").value;
+    const password = document.getElementById("teacherPassword").value;
+
+    db.collection("teachers").add({
+      name, email, password,
+      timestamp: new Date()
+    }).then(() => alert("Teacher saved!"))
+      .catch(err => alert(err.message));
+  }
+
+  // Save parent form
+  function submitParent() {
+    const studentName = document.getElementById("studentName").value;
+    const lrn = document.getElementById("lrn").value;
+    const email = document.getElementById("parentEmail").value;
+    const password = document.getElementById("parentPassword").value;
+
+    db.collection("parents").add({
+      studentName, lrn, email, password,
+      timestamp: new Date()
+    }).then(() => alert("Parent saved!"))
+      .catch(err => alert(err.message));
+  }
+
+  // Export all data (admin only)
+  function exportData() {
+    db.collection("teachers").get().then(tSnap => {
+      db.collection("parents").get().then(pSnap => {
+        let csv = "Type,Name,Email,Extra\n";
+        tSnap.forEach(doc => {
+          const d = doc.data();
+          csv += `Teacher,${d.name},${d.email},${d.password}\n`;
+        });
+        pSnap.forEach(doc => {
+          const d = doc.data();
+          csv += `Parent,${d.studentName},${d.email},${d.password}\n`;
+        });
+
+        const blob = new Blob([csv], { type: "text/csv" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "school_records.csv";
+        link.click();
+      });
+    });
+  }
+</script>
 </head>
 <body>
+<h1>Lambakin School Record System</h1>
 
-  <h1>School Digital Record System</h1>
+<!-- Admin Login -->
+<h2>Admin Login</h2>
+<input type="email" id="loginEmail" placeholder="Email"><br>
+<input type="password" id="loginPassword" placeholder="Password"><br>
+<button onclick="loginAdmin()">Login</button>
 
-  <h2>Select User Type</h2>
-  <select id="userSelect" onchange="showForm()">
-    <option value="">-- Choose User Type --</option>
-    <option value="adminLoginForm">Admin (lambakin)</option>
-    <option value="teacherForm">Teacher</option>
-    <option value="parentForm">Parent</option>
-  </select>
+<!-- Export Button (Hidden until admin login) -->
+<button id="exportBtn" onclick="exportData()" style="display:none;">Export All Data</button>
 
-  <!-- ADMIN LOGIN FORM -->
-  <form id="adminLoginForm">
-    <h2>Admin Login</h2>
-    <label>Username:</label>
-    <input type="text" id="loginUser" placeholder="Enter admin username" required>
+<hr>
 
-    <label>Password:</label>
-    <input type="password" id="loginPassword" placeholder="Enter password" required>
+<!-- Teacher Form -->
+<h2>Add Teacher</h2>
+<input type="text" id="teacherName" placeholder="Full Name"><br>
+<input type="email" id="teacherEmail" placeholder="Email"><br>
+<input type="text" id="teacherPassword" placeholder="Password"><br>
+<button onclick="submitTeacher()">Submit Teacher</button>
 
-    <button type="button" onclick="adminLogin()">Login</button>
-    <p class="note">Only the official admin <strong>lambakin</strong> can log in.</p>
-    <p id="loginFeedback" class="note"></p>
-  </form>
+<hr>
 
-  <!-- TEACHER FORM -->
-  <form id="teacherForm">
-    <h2>Teacher Registration</h2>
-    <label>Full Name:</label>
-    <input type="text" id="teacherName" required>
-    <label>Email:</label>
-    <input type="email" id="teacherEmail" required>
-    <label>Password:</label>
-    <input type="password" id="teacherPass" required>
-    <button type="button" onclick="addTeacher()">Add Teacher</button>
-  </form>
+<!-- Parent Form -->
+<h2>Add Parent</h2>
+<input type="text" id="studentName" placeholder="Student Name"><br>
+<input type="text" id="lrn" placeholder="LRN"><br>
+<input type="email" id="parentEmail" placeholder="Email"><br>
+<input type="text" id="parentPassword" placeholder="Password"><br>
+<button onclick="submitParent()">Submit Parent</button>
 
-  <!-- PARENT FORM -->
-  <form id="parentForm">
-    <h2>Parent Registration</h2>
-    <label>Student's Name:</label>
-    <input type="text" id="parentStudent" required>
-    <label>LRN:</label>
-    <input type="text" id="parentLrn" required>
-    <label>Email/Phone:</label>
-    <input type="text" id="parentContact" required>
-    <label>Password:</label>
-    <input type="password" id="parentPass" required>
-    <button type="button" onclick="addParent()">Add Parent</button>
-  </form>
-
-  <!-- ADMIN ACTIONS -->
-  <button id="exportAllBtn" onclick="downloadAllCSV()">📁 Export All Data</button>
-  <button id="logoutBtn" onclick="logoutAdmin()">🚪 Logout</button>
-
-  <script>
-    const ADMIN_USERNAME = "lambakin";
-    const ADMIN_PASSWORD = "L@mb@k!n#2025"; // ✅ hard admin password
-
-    let adminLoggedIn = false;
-    const teachers = [];
-    const parents = [];
-
-    function showForm() {
-      const forms = ['adminLoginForm', 'teacherForm', 'parentForm'];
-      const selected = document.getElementById('userSelect').value;
-      forms.forEach(id => document.getElementById(id).style.display = 'none');
-      document.getElementById('exportAllBtn').style.display = 'none';
-      document.getElementById('logoutBtn').style.display = 'none';
-      if (selected) document.getElementById(selected).style.display = 'block';
-      if (selected === 'adminLoginForm' && adminLoggedIn) {
-        document.getElementById('exportAllBtn').style.display = 'block';
-        document.getElementById('logoutBtn').style.display = 'block';
-      }
-    }
-
-    function adminLogin() {
-      const user = document.getElementById('loginUser').value.trim();
-      const pass = document.getElementById('loginPassword').value.trim();
-
-      if (user === ADMIN_USERNAME && pass === ADMIN_PASSWORD) {
-        adminLoggedIn = true;
-        document.getElementById('loginFeedback').textContent = "✅ Login successful.";
-        document.getElementById('adminLoginForm').style.display = 'none';
-        document.getElementById('exportAllBtn').style.display = 'block';
-        document.getElementById('logoutBtn').style.display = 'block';
-      } else {
-        document.getElementById('loginFeedback').textContent = "❌ Invalid username or password.";
-      }
-    }
-
-    function logoutAdmin() {
-      adminLoggedIn = false;
-      document.getElementById('exportAllBtn').style.display = 'none';
-      document.getElementById('logoutBtn').style.display = 'none';
-      document.getElementById('userSelect').value = "";
-      alert("🔒 Admin logged out.");
-    }
-
-    function addTeacher() {
-      const data = [
-        teacherName.value.trim(),
-        teacherEmail.value.trim(),
-        teacherPass.value.trim()
-      ];
-      teachers.push(data);
-      teacherForm.reset();
-      alert("✅ Teacher added successfully!");
-    }
-
-    function addParent() {
-      const data = [
-        parentStudent.value.trim(),
-        parentLrn.value.trim(),
-        parentContact.value.trim(),
-        parentPass.value.trim()
-      ];
-      parents.push(data);
-      parentForm.reset();
-      alert("✅ Parent added successfully!");
-    }
-
-    function downloadAllCSV() {
-      if (!adminLoggedIn) {
-        alert("🚫 Only the admin can export data!");
-        return;
-      }
-
-      if (teachers.length === 0 && parents.length === 0) {
-        alert("⚠️ No data to export yet!");
-        return;
-      }
-
-      let csv = "=== Teachers ===\nFull Name,Email,Password\n";
-      teachers.forEach(r => csv += r.join(",") + "\n");
-      csv += "\n=== Parents ===\nStudent Name,LRN,Email/Phone,Password\n";
-      parents.forEach(r => csv += r.join(",") + "\n");
-
-      const blob = new Blob([csv], { type: "text/csv" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "all_user_data.csv";
-      a.click();
-    }
-  </script>
 </body>
 </html>
